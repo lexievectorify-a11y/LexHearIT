@@ -560,7 +560,7 @@ class MusicService : MediaLibraryService(),
     private fun createCacheDataSource(): CacheDataSource.Factory {
         val httpDataSourceFactory = DefaultHttpDataSource.Factory()
             .setUserAgent(AudioResolver.mediaUserAgent)
-            .setDefaultHeaders(
+            .setDefaultRequestProperties(
                 mapOf(
                     "Referer" to "https://www.youtube.com/",
                     "Origin" to "https://www.youtube.com",

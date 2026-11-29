@@ -40,6 +40,7 @@ import androidx.media3.common.Timeline
 import androidx.media3.common.audio.SonicAudioProcessor
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR
@@ -557,13 +558,21 @@ class MusicService : MediaLibraryService(),
     }
 
     private fun createCacheDataSource(): CacheDataSource.Factory {
+        val httpDataSourceFactory = DefaultHttpDataSource.Factory()
+            .setUserAgent(AudioResolver.mediaUserAgent)
+            .setDefaultHeaders(
+                mapOf(
+                    "Referer" to "https://www.youtube.com/",
+                    "Origin" to "https://www.youtube.com",
+                )
+            )
         return CacheDataSource.Factory()
             .setCache(downloadCache)
             .setUpstreamDataSourceFactory(
                 CacheDataSource.Factory()
                     .setCache(playerCache)
                     .setUpstreamDataSourceFactory(
-                        DefaultDataSource.Factory(this)
+                        DefaultDataSource.Factory(this, httpDataSourceFactory)
                     )
                     .setCacheWriteDataSinkFactory(null)
                     .setFlags(FLAG_IGNORE_CACHE_ON_ERROR)
@@ -621,7 +630,6 @@ class MusicService : MediaLibraryService(),
                     val stream = runBlocking(Dispatchers.IO) { AudioResolver.resolve(mediaId) }
                     Log.d(TAG, "PLAYING: online song, resolved stream")
                     return@Factory dataSpec.withUri(stream.url.toUri())
-                        .withExtraHeaders(stream.headers)
                 } catch (e: Exception) {
                     throw PlaybackException(
                         "Failed to resolve stream: ${e.message}",
@@ -803,7 +811,8 @@ class MusicService : MediaLibraryService(),
             retriedStreams.add(mediaId)
             AudioResolver.invalidate(mediaId)
             Log.w(TAG, "HTTP 403 for $mediaId — re-resolving stream once")
-            player.retry()
+            player.prepare()
+            player.playWhenReady = true
             return
         }
 

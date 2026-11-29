@@ -25,7 +25,6 @@ data class OnlineTrack(
 
 data class ResolvedStream(
     val url: String,
-    val headers: Map<String, String>,
     val expiresAt: Long,
 )
 
@@ -105,6 +104,10 @@ object AudioResolver {
             extra = {},
         ),
     )
+
+    /** User-Agent the media data source must send to match the VISIONOS stream URLs. */
+    val mediaUserAgent: String
+        get() = clients.first().userAgent
 
     suspend fun search(query: String): List<OnlineTrack> = withContext(Dispatchers.IO) {
         if (query.isBlank()) return@withContext emptyList()
@@ -199,11 +202,6 @@ object AudioResolver {
 
                 val resolved = ResolvedStream(
                     url = audio.getString("url"),
-                    headers = mapOf(
-                        "User-Agent" to client.userAgent,
-                        "Referer" to "https://www.youtube.com/",
-                        "Origin" to "https://www.youtube.com",
-                    ),
                     // Signed URLs expire quickly; keep this short and re-resolve on 403.
                     expiresAt = System.currentTimeMillis() + 10 * 60 * 1000L,
                 )
@@ -280,8 +278,8 @@ object AudioResolver {
                 }
             }
             is JSONArray -> {
-                for (i in 0 until length()) {
-                    collectVideoRenderers(opt(i), out)
+                for (i in 0 until node.length()) {
+                    collectVideoRenderers(node.opt(i), out)
                 }
             }
         }
